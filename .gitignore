@@ -1,2 +1,5 @@
 /outputs
 /weights
+venv/
+.env__pycache__/
+*.pyc

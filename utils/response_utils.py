@@ -16,6 +16,8 @@ from api.schemas import (
     ComparisonResponse,
 )
 from config import settings
+from models.openai_explainer import get_openai_explainer
+import asyncio
 
 logger = logging.getLogger(__name__)
 
@@ -173,7 +175,7 @@ def format_analysis_summary(analysis_summary: Dict) -> AnalysisSummary:
         )
 
 
-def create_dual_lung_prediction_response(
+async def create_dual_lung_prediction_response(
     image_name: str, results: Dict
 ) -> DualLungPredictionResponse:
     """
@@ -187,18 +189,64 @@ def create_dual_lung_prediction_response(
         DualLungPredictionResponse object
     """
     try:
+        left_lung_result = results.get("left_lung", {})
+        right_lung_result = results.get("right_lung", {})
+        analysis_summary_raw = results.get("analysis_summary", {})
+
+        # Lấy thông tin chuẩn đoán từng phổi
+        left_finding = analysis_summary_raw.get("findings", {}).get("left_lung", {})
+        right_finding = analysis_summary_raw.get("findings", {}).get("right_lung", {})
+
+        # Gọi OpenAI để sinh mô tả cho từng phổi
+        explainer = get_openai_explainer()
+        clinical_notes = []
+        if explainer.is_available():
+            left_note = None
+            right_note = None
+            try:
+                if left_finding:
+                    left_note = await explainer.get_disease_description(
+                        None,  # Không truyền ảnh để tránh token nổ
+                        left_finding.get("primary_finding", "Unknown"),
+                        left_finding.get("confidence", 0.0),
+                        []  # Có thể truyền thêm danh sách dự đoán nếu có
+                    )
+                if right_finding:
+                    right_note = await explainer.get_disease_description(
+                        None,
+                        right_finding.get("primary_finding", "Unknown"),
+                        right_finding.get("confidence", 0.0),
+                        []
+                    )
+            except Exception as e:
+                logger.error(f"OpenAI clinical note error: {e}")
+            if left_note:
+                clinical_notes.append(f"Left lung: {left_note}")
+            if right_note:
+                clinical_notes.append(f"Right lung: {right_note}")
+        # Nếu không dùng được OpenAI, giữ lại clinical_notes cũ
+        if not clinical_notes:
+            clinical_notes = analysis_summary_raw.get("clinical_notes", [])
+
+        # Tạo analysis_summary mới với clinical_notes đã cập nhật
+        analysis_summary = AnalysisSummary(
+            total_lungs_detected=analysis_summary_raw.get("total_lungs_detected", 0),
+            bilateral_analysis=analysis_summary_raw.get("bilateral_analysis", False),
+            findings=analysis_summary_raw.get("findings", {}),
+            clinical_notes=clinical_notes,
+            recommendation_level=analysis_summary_raw.get("recommendation_level", "normal"),
+        )
+
         return DualLungPredictionResponse(
             session_id=results.get("session_id", "unknown"),
             image_name=image_name,
             timestamp=datetime.now(),
-            left_lung=format_lung_analysis_result(results.get("left_lung", {})),
-            right_lung=format_lung_analysis_result(results.get("right_lung", {})),
+            left_lung=format_lung_analysis_result(left_lung_result),
+            right_lung=format_lung_analysis_result(right_lung_result),
             combined_visualization=format_combined_visualization(
                 results.get("combined_visualization", {})
             ),
-            analysis_summary=format_analysis_summary(
-                results.get("analysis_summary", {})
-            ),
+            analysis_summary=analysis_summary,
             segmentation_info=format_segmentation_info(
                 results.get("segmentation_info", [])
             ),
@@ -281,7 +329,6 @@ def create_health_response(
     except Exception as e:
         logger.error(f"Error creating health response: {e}")
         raise e
-
 
 def create_error_response(
     error_message: str, detail: str = None, session_id: str = None
