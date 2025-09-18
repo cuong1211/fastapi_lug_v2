@@ -117,12 +117,11 @@ async def predict_dual_lungs(
         
         # Format response using response_utils
         from utils.response_utils import create_dual_lung_prediction_response
-        response = create_dual_lung_prediction_response(file.filename, results)
-        
-        processing_time = time.time() - start_time
-        logger.info(f"✅ Dual lung prediction completed in {processing_time:.2f}s")
-        
-        return response
+        response_obj = await create_dual_lung_prediction_response(file.filename, results)
+        # Nếu cần trả về JSONResponse để tránh lỗi datetime, dùng:
+        # from fastapi.responses import JSONResponse
+        # return JSONResponse(content=response_obj.model_dump())
+        return response_obj
         
     except HTTPException:
         raise

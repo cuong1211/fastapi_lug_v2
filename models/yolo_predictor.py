@@ -37,9 +37,9 @@ class TwoPhaseResNetPredictor:
             # Disease classes for your lung disease model
             self.class_names = [
                 "Atelectasis", "Cardiomegaly", "Consolidation", "Edema",
-                "Enlarged Cardiomediastinum", "Fracture", "Lung Lesion", "Lung Opacity",
-                "No Finding", "Pleural Effusion", "Pleural Other", "Pneumonia",
-                "Pneumothorax", "Support Devices"
+                "Enlarged Cardiomediastinum", "Acute bronchitis", "Lung Lesion", "Lung Opacity",
+                "Asthma", "Pleural Effusion", "Pleural Other", "Pneumonia",
+                "Pneumothorax", "COPD"
             ]
             
             # Create output directories

@@ -107,6 +107,9 @@ class Settings(BaseSettings):
     mock_models: bool = False  # Use mock models for testing
     benchmark_mode: bool = False
     
+    # OpenAI API Key
+    openai_api_key: str | None = None
+    
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
